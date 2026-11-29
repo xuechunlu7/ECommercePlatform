@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudShop — E-Commerce Cloud Architecture Prototype</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">CS</span>
+      <div>
+        <h1>CloudShop</h1>
+        <p class="subtitle">CP400V Cloud Architecture Prototype</p>
+      </div>
+    </div>
+
+    <div class="telemetry">
+      <div class="pill">
+        <span class="label">Served By</span>
+        <strong id="telemetry-instance">—</strong>
+      </div>
+      <div class="pill">
+        <span class="label">Redis Cache</span>
+        <strong id="telemetry-cache">—</strong>
+      </div>
+      <div class="pill">
+        <span class="label">DB / Health</span>
+        <strong id="telemetry-health">—</strong>
+      </div>
+      <button id="refresh-btn" class="btn btn-secondary" title="Reload catalog to observe load balancing & caching">
+        Refresh Catalog
+      </button>
+    </div>
+  </header>
+
+  <section class="auth-bar">
+    <div id="auth-guest" class="auth-controls">
+      <span class="muted">Demo Auth (RBAC):</span>
+      <button class="btn btn-primary" onclick="quickLogin('customer', 'customer123')">
+        Login as Customer
+      </button>
+      <button class="btn btn-outline" onclick="quickLogin('admin', 'admin123')">
+        Login as Admin
+      </button>
+    </div>
+    <div id="auth-user" class="auth-controls hidden">
+      <span>Signed in as <strong id="current-user"></strong> (<span id="current-role" class="role-badge"></span>)</span>
+      <button class="btn btn-outline" onclick="logout()">Sign Out</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <main class="layout">
+    <section class="catalog-section">
+      <div class="section-header">
+        <h2>Product Catalog</h2>
+        <span class="muted" id="catalog-count">Loading...</span>
+      </div>
+      <div id="product-grid" class="product-grid"></div>
+
+      <section id="admin-panel" class="card admin-panel hidden">
+        <h3>Admin Panel — Add Product (RBAC Protected)</h3>
+        <form id="admin-product-form" class="admin-form">
+          <input type="text" id="prod-name" placeholder="Product name" required />
+          <input type="text" id="prod-category" placeholder="Category (e.g., Audio)" required />
+          <input type="number" id="prod-price" placeholder="Price ($)" step="0.01" min="0.01" required />
+          <input type="number" id="prod-stock" placeholder="Stock qty" min="0" required />
+          <input type="text" id="prod-desc" placeholder="Short description" class="span-2" required />
+          <button type="submit" class="btn btn-primary span-2">Add Product to PostgreSQL</button>
+        </form>
+      </section>
+    </section>
+
+    <aside class="sidebar">
+      <section class="card">
+        <div class="section-header">
+          <h2>Shopping Cart</h2>
+          <span id="cart-count" class="badge">0</span>
+        </div>
+        <div id="cart-items" class="cart-items">
+          <p class="muted">Your cart is empty.</p>
+        </div>
+        <div class="cart-footer">
+          <div class="total-row">
+            <span>Total</span>
+            <strong id="cart-total">$0.00</strong>
+          </div>
+          <button id="checkout-btn" class="btn btn-primary full-width" onclick="checkout()" disabled>
+            Place Mock Order
+          </button>
+          <p class="hint">Orders commit atomically to PostgreSQL and invalidate the Redis product cache.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-header">
+          <h2>Order History</h2>
+          <button class="btn-link" onclick="loadOrders()">Reload</button>
+        </div>
+        <div id="orders-list" class="orders-list">
+          <p class="muted">Sign in to view persisted orders.</p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,13 @@
+# Local secrets & environment files (never commit real credentials)
+.env
+**/.env
+
+# OS & Python artifacts
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Course assignment prompt PDF (excluded by default)
+Final Project.pdf
