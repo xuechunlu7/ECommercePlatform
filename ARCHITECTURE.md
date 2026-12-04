@@ -120,6 +120,46 @@ The local Docker Compose prototype in [`prototype/`](prototype/) implements a fa
 | **Secrets Manager & KMS** | `.env` file (gitignored) + `.env.example` template | **Simplified:** Keeps credentials out of source control, but production requires KMS-encrypted Secrets Manager with automatic rotation. |
 | **Centralized Monitoring & Logging** | Structured JSON logs to container `stdout` + `/api/health` endpoint | **Simplified:** Inspectable via `docker compose logs`; production adds Prometheus/Grafana/CloudWatch dashboards and alerting. |
 
+Cloud shop local docker prototype architecture: 
+
+```mermaid
+flowchart TB
+    Browser["User Browser (http://localhost:8080)"]
+
+    subgraph Host["Local Docker Host (docker-compose.yml)"]
+        subgraph FrontendNet["frontend_net (Bridge Network)"]
+            Nginx["nginx (:8080 exposed) - Static Storefront UI & Round-Robin LB"]
+            BE1["backend-1 (:8000) - FastAPI Stateless API (Non-Root)"]
+            BE2["backend-2 (:8000) - FastAPI Stateless API (Non-Root)"]
+        end
+
+        subgraph BackendNet["backend_net (Internal Network - No Host Ports)"]
+            Redis["redis (:6379) - Product Catalog Cache (TTL 30s)"]
+            Postgres["postgres (:5432) - Products, Orders & Order Items"]
+            Vol["pg_data - Persistent Named Volume"]
+        end
+
+        Env[".env File (Gitignored Secrets & Config)"]
+        Logs["Container stdout (Structured JSON Logs)"]
+    end
+
+    Browser -->|"HTTP :8080"| Nginx
+    Nginx -->|"Round-Robin + Failover"| BE1
+    Nginx -->|"Round-Robin + Failover"| BE2
+
+    BE1 -->|"Cache-Aside"| Redis
+    BE2 -->|"Cache-Aside"| Redis
+    BE1 -->|"ACID SQL"| Postgres
+    BE2 -->|"ACID SQL"| Postgres
+    Postgres --- Vol
+
+    Env -.->|"Env Vars"| BE1
+    Env -.->|"Env Vars"| BE2
+    BE1 -.->|"docker compose logs"| Logs
+    BE2 -.->|"docker compose logs"| Logs
+```
+
+
 See the prototype architecture: 
 https://mermaid.ai/app/projects/d9cf2cd6-2fca-47f9-be6e-cec40d9202fd/diagrams/689b0426-a8ff-43d2-b419-fb5eeb233420/share/invite/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkb2N1bWVudElEIjoiNjg5YjA0MjYtYThmZi00M2QyLWI0MTktZmI1ZWViMjMzNDIwIiwiYWNjZXNzIjoiRWRpdCIsInB1cnBvc2UiOiJzaGFyZS1pbnZpdGUiLCJpYXQiOjE3OTYzNjI3NjcsImV4cCI6MTc5ODk1NDc2N30.P3fMsbiiEsjQluM97NDIdFJa1AdsoQTMf_EuGJPDW3Y?entryPoint=share-modal
 
