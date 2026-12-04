@@ -25,81 +25,54 @@ Clearly distinguishing **project assumptions** from **textbook concepts** (Thoma
 ## 2. Proposed Cloud Architecture Diagram
 
 Covers all required elements from the project specification: **Users/Clients, Internet/DNS, Load Balancing, Frontend, Backend, Databases, Object Storage, Caching, Networks & Trust Boundaries, Monitoring/Logging, and Security Components**.
+An edible version of mermaid flow chart is available here (1st draft, edit if needed): https://mermaid.ai/app/projects/d9cf2cd6-2fca-47f9-be6e-cec40d9202fd/diagrams/57d67eea-63a7-4ef1-94aa-ff4b3b48c159/share/invite/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkb2N1bWVudElEIjoiNTdkNjdlZWEtNjNhNy00ZWYxLTk0YWEtZmY0YjNiNDhjMTU5IiwiYWNjZXNzIjoiRWRpdCIsInB1cnBvc2UiOiJzaGFyZS1pbnZpdGUiLCJpYXQiOjE3OTYzNjI2MTcsImV4cCI6MTc5ODk1NDYxN30.L9VgsJgg3CTEIookA0gcYtk12_4ZMwQ1mcGtcpo7lqc?entryPoint=share-modal
 
 ```mermaid
 flowchart TB
-    Users["Users / Clients (Web & Mobile Browsers)"]
+    Users["Users / Clients (Web & Mobile)"]
 
-    subgraph Edge["Edge & Perimeter Trust Boundary (Public Internet)"]
-        DNS["Cloud DNS (Route 53 / DNS)"]
-        CDN["CDN (Static Assets & Product Images)"]
-        WAF["WAF & DDoS Protection (TLS Termination)"]
+    subgraph Edge["1. Edge Trust Boundary (Public Internet)"]
+        Gateway["Cloud DNS + CDN + WAF / TLS Termination"]
     end
 
-    subgraph VPC["Cloud VPC (Multi-AZ Deployment)"]
-        subgraph PublicSubnet["Public Subnet (DMZ Trust Boundary)"]
-            ALB["Application Load Balancer (L7 HTTPS / Health Checks)"]
-            Frontend["Frontend Web Tier (Auto-Scaled Nginx / SPA Containers)"]
+    subgraph VPC["Cloud VPC (Multi-AZ)"]
+        subgraph PublicSubnet["2. Public Subnet (DMZ)"]
+            ALB["Application Load Balancer (L7 Health Checks)"]
+            Frontend["Frontend Web Tier (Nginx / SPA)"]
         end
 
-        subgraph PrivateAppSubnet["Private Application Subnet (Internal Trust Boundary)"]
-            API1["Backend API Instance 1 (Stateless FastAPI Container)"]
-            API2["Backend API Instance 2 (Stateless FastAPI Container)"]
-            APIN["Backend API Auto-Scaling Group (2..N Instances)"]
-            Auth["Identity & Auth Service (JWT / RBAC / OAuth2)"]
-            PayGW["External Payment Gateway Connector (PCI Scope Isolation)"]
+        subgraph PrivateApp["3. Private App Subnet (Internal)"]
+            Backend["Backend API Tier (Auto-Scaled 2..N Stateless Containers)"]
+            Auth["Auth & RBAC Service (OAuth2 / JWT)"]
         end
 
-        subgraph PrivateDataSubnet["Private Data Subnet (Restricted Trust Boundary)"]
-            Redis["Managed Redis Cluster (Product Catalog Cache & Sessions)"]
-            DBPrimary["Managed PostgreSQL Primary (Orders, Users, Inventory)"]
-            DBReplica["PostgreSQL Read Replica (Multi-AZ Standby / Read Scale)"]
+        subgraph PrivateData["4. Private Data Subnet (Restricted)"]
+            Redis["Managed Redis Cache (Product Catalog)"]
+            DBPrimary["PostgreSQL Primary (Orders & Inventory)"]
+            DBReplica["PostgreSQL Multi-AZ Standby / Read Replica"]
         end
     end
 
-    subgraph ManagedPlatform["Cloud Platform Services (Storage, Security & Observability)"]
-        ObjStore["Object Storage (S3 / Product Images & Invoices)"]
-        Secrets["Secrets Manager & KMS (DB Passwords, JWT Keys, Encryption)"]
-        Monitor["Centralized Monitoring, Metrics & Log Aggregation"]
-        Backup["Automated Snapshots & Cross-Region Backups"]
+    subgraph Platform["Cloud Platform & External Services"]
+        S3["Object Storage (S3 Product Images)"]
+        Stripe["External Payment Provider (Stripe SaaS)"]
+        Ops["Security & Ops (Secrets Manager / KMS, Monitoring, Logs, Backups)"]
     end
 
-    ExtPay["Third-Party Payment Provider (Stripe / External SaaS)"]
-
-    Users --> DNS
-    DNS --> CDN
-    DNS --> WAF
-    CDN --> ObjStore
-    WAF --> ALB
+    Users --> Gateway
+    Gateway -->|"Static Assets"| S3
+    Gateway -->|"HTTPS Traffic"| ALB
     ALB --> Frontend
-    Frontend --> API1
-    Frontend --> API2
-    Frontend --> APIN
+    Frontend -->|"/api/* Requests"| Backend
 
-    API1 --> Auth
-    API2 --> Auth
-    API1 --> Redis
-    API2 --> Redis
-    API1 --> DBPrimary
-    API2 --> DBPrimary
-    API1 -.-> DBReplica
-    API2 -.-> DBReplica
-    API1 --> ObjStore
-    API1 --> PayGW
-    PayGW --> ExtPay
+    Backend --> Auth
+    Backend -->|"Payment API"| Stripe
+    Backend -->|"Cache-Aside"| Redis
+    Backend -->|"ACID Writes"| DBPrimary
+    DBPrimary -->|"Replication"| DBReplica
 
-    DBPrimary --> DBReplica
-    DBPrimary --> Backup
-
-    Secrets -.-> API1
-    Secrets -.-> API2
-    Secrets -.-> DBPrimary
-
-    ALB -.-> Monitor
-    API1 -.-> Monitor
-    API2 -.-> Monitor
-    DBPrimary -.-> Monitor
-    Redis -.-> Monitor
+    Backend -.->|"Secrets & Logs"| Ops
+    DBPrimary -.->|"Automated Snapshots"| Ops
 ```
 
 ---
@@ -146,6 +119,9 @@ The local Docker Compose prototype in [`prototype/`](prototype/) implements a fa
 | **Object Storage (S3)** | Not deployed locally (product images use lightweight SVG/icon placeholders) | **Proposed for Cloud Only:** Avoids unnecessary local storage bloat while documented in the cloud diagram. |
 | **Secrets Manager & KMS** | `.env` file (gitignored) + `.env.example` template | **Simplified:** Keeps credentials out of source control, but production requires KMS-encrypted Secrets Manager with automatic rotation. |
 | **Centralized Monitoring & Logging** | Structured JSON logs to container `stdout` + `/api/health` endpoint | **Simplified:** Inspectable via `docker compose logs`; production adds Prometheus/Grafana/CloudWatch dashboards and alerting. |
+
+See the prototype architecture: 
+https://mermaid.ai/app/projects/d9cf2cd6-2fca-47f9-be6e-cec40d9202fd/diagrams/689b0426-a8ff-43d2-b419-fb5eeb233420/share/invite/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkb2N1bWVudElEIjoiNjg5YjA0MjYtYThmZi00M2QyLWI0MTktZmI1ZWViMjMzNDIwIiwiYWNjZXNzIjoiRWRpdCIsInB1cnBvc2UiOiJzaGFyZS1pbnZpdGUiLCJpYXQiOjE3OTYzNjI3NjcsImV4cCI6MTc5ODk1NDc2N30.P3fMsbiiEsjQluM97NDIdFJa1AdsoQTMf_EuGJPDW3Y?entryPoint=share-modal
 
 ---
 

@@ -265,6 +265,7 @@ def list_products(response: Response):
         conn.close()
 
     # 3. Populate Redis cache on miss
+    # When cache miss, populate Redis cache with products from PostgreSQL
     if cache_status == "MISS":
         try:
             r.setex(PRODUCTS_CACHE_KEY, CACHE_TTL_SECONDS, json.dumps(products))
@@ -293,9 +294,8 @@ def create_order(
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 line_items = []
                 total_amount = 0.0
-
+                # 1. update product stock
                 for item in body.items:
-                    # Atomic stock check & decrement prevents overselling under concurrency
                     cur.execute(
                         """
                         UPDATE products
@@ -321,7 +321,7 @@ def create_order(
                             "unit_price": updated["price"],
                         }
                     )
-
+                # 2. Insert the order into the orders table
                 cur.execute(
                     """
                     INSERT INTO orders (username, total_amount, status, served_by)
@@ -351,7 +351,7 @@ def create_order(
     finally:
         conn.close()
 
-    # Invalidate product catalog cache because inventory stock changed
+    # 3. delete redis cache because inventory changed
     try:
         get_redis_client().delete(PRODUCTS_CACHE_KEY)
     except Exception as exc:

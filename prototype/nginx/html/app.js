@@ -233,13 +233,18 @@ async function checkout() {
       },
       body: JSON.stringify({ items }),
     });
+    // 1. wait for backend return results
     const data = await res.json();
+    // if not ok, throw error
     if (!res.ok) throw new Error(data.detail || "Checkout failed");
 
+    // 2. resest cart and update UI
     state.cart = {};
     updateTelemetry({ instance: data.served_by });
     showToast(`Order #${data.order.id} confirmed by ${data.served_by}!`);
+    // render cart UI
     renderCart();
+    // load products and orders
     await loadProducts();
     await loadOrders();
   } catch (err) {
