@@ -1,52 +1,56 @@
-# CloudShop — Idealized Production Cloud Architecture
+# CloudShop — Idealized Production Cloud Architecture (Report-Ready Landscape)
 
 > **Scope:** Target public-cloud production architecture designed for normal load (1,000 concurrent users), 10× sale spikes (10,000 concurrent users), and 99.9% availability.
 
 ```mermaid
-flowchart TB
+flowchart LR
     Users["Users / Clients (Web & Mobile)"]
 
-    subgraph Edge["1. Edge Trust Boundary (Public Internet)"]
-        Gateway["Cloud DNS + CDN + WAF / TLS Termination"]
+    subgraph Edge["1. Edge (Public Internet)"]
+        direction TB
+        Gateway["Cloud DNS + CDN + WAF / TLS"]
+        S3["Object Storage (S3 Images)"]
     end
 
     subgraph VPC["Cloud VPC (Multi-AZ Deployment)"]
         subgraph PublicSubnet["2. Public Subnet (DMZ)"]
-            ALB["Application Load Balancer (L7 Health Checks)"]
-            Frontend["Frontend Web Tier (Auto-Scaled Nginx / SPA)"]
+            direction TB
+            ALB["Application Load Balancer"]
+            Frontend["Frontend Tier (Nginx / SPA)"]
         end
 
-        subgraph PrivateApp["3. Private App Subnet (Internal)"]
-            Backend["Backend API Tier (Auto-Scaled 2..N Stateless Containers)"]
-            Auth["Identity & Auth Service (OAuth2 / JWT / RBAC)"]
+        subgraph PrivateApp["3. Private App Subnet"]
+            direction TB
+            Backend["Backend API (Auto-Scaled 2..N)"]
+            Auth["Auth & RBAC (OAuth2 / JWT)"]
         end
 
-        subgraph PrivateData["4. Private Data Subnet (Restricted)"]
-            Redis["Managed Redis Cluster (Product Catalog Cache)"]
-            DBPrimary["Managed PostgreSQL Primary (Orders & Inventory)"]
-            DBReplica["PostgreSQL Multi-AZ Standby / Read Replica"]
+        subgraph PrivateData["4. Private Data Subnet"]
+            direction TB
+            Redis["Managed Redis Cache"]
+            DBPrimary["PostgreSQL Primary"]
+            DBReplica["Multi-AZ Standby / Replica"]
         end
     end
 
-    subgraph Platform["Cloud Platform & External Services"]
-        S3["Object Storage (S3 Product Images & Invoices)"]
-        Stripe["External Payment Provider (Stripe SaaS)"]
-        Ops["Security & Ops (Secrets Manager / KMS, Monitoring, Logs, Backups)"]
+    subgraph Platform["External & Cloud Ops"]
+        direction TB
+        Stripe["Stripe Payment (SaaS)"]
+        Ops["Secrets / KMS, Logs & Backups"]
     end
 
     Users --> Gateway
     Gateway -->|"Static Assets"| S3
-    Gateway -->|"HTTPS Traffic"| ALB
+    Gateway -->|"HTTPS"| ALB
     ALB --> Frontend
-    Frontend -->|"/api/* Requests"| Backend
+    Frontend -->|"/api/*"| Backend
 
     Backend --> Auth
-    Backend -->|"Payment API"| Stripe
-    Backend -->|"Cache-Aside"| Redis
-    Backend -->|"ACID Writes"| DBPrimary
-    DBPrimary -->|"Replication"| DBReplica
+    Backend -->|"Cache"| Redis
+    Backend -->|"ACID SQL"| DBPrimary
+    DBPrimary -->|"Sync"| DBReplica
 
+    Backend -->|"Payment"| Stripe
     Backend -.->|"Secrets & Logs"| Ops
-    DBPrimary -.->|"Automated Snapshots"| Ops
+    DBPrimary -.->|"Snapshots"| Ops
 ```
-

@@ -25,54 +25,58 @@ Clearly distinguishing **project assumptions** from **textbook concepts** (Thoma
 ## 2. Proposed Cloud Architecture Diagram
 
 Covers all required elements from the project specification: **Users/Clients, Internet/DNS, Load Balancing, Frontend, Backend, Databases, Object Storage, Caching, Networks & Trust Boundaries, Monitoring/Logging, and Security Components**.
-An edible version of mermaid flow chart is available here (1st draft, edit if needed): https://mermaid.ai/app/projects/d9cf2cd6-2fca-47f9-be6e-cec40d9202fd/diagrams/57d67eea-63a7-4ef1-94aa-ff4b3b48c159/share/invite/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkb2N1bWVudElEIjoiNTdkNjdlZWEtNjNhNy00ZWYxLTk0YWEtZmY0YjNiNDhjMTU5IiwiYWNjZXNzIjoiRWRpdCIsInB1cnBvc2UiOiJzaGFyZS1pbnZpdGUiLCJpYXQiOjE3OTYzNjI2MTcsImV4cCI6MTc5ODk1NDYxN30.L9VgsJgg3CTEIookA0gcYtk12_4ZMwQ1mcGtcpo7lqc?entryPoint=share-modal
 
 ```mermaid
-flowchart TB
+flowchart LR
     Users["Users / Clients (Web & Mobile)"]
 
-    subgraph Edge["1. Edge Trust Boundary (Public Internet)"]
-        Gateway["Cloud DNS + CDN + WAF / TLS Termination"]
+    subgraph Edge["1. Edge (Public Internet)"]
+        direction TB
+        Gateway["Cloud DNS + CDN + WAF / TLS"]
+        S3["Object Storage (S3 Images)"]
     end
 
-    subgraph VPC["Cloud VPC (Multi-AZ)"]
+    subgraph VPC["Cloud VPC (Multi-AZ Deployment)"]
         subgraph PublicSubnet["2. Public Subnet (DMZ)"]
-            ALB["Application Load Balancer (L7 Health Checks)"]
-            Frontend["Frontend Web Tier (Nginx / SPA)"]
+            direction TB
+            ALB["Application Load Balancer"]
+            Frontend["Frontend Tier (Nginx / SPA)"]
         end
 
-        subgraph PrivateApp["3. Private App Subnet (Internal)"]
-            Backend["Backend API Tier (Auto-Scaled 2..N Stateless Containers)"]
-            Auth["Auth & RBAC Service (OAuth2 / JWT)"]
+        subgraph PrivateApp["3. Private App Subnet"]
+            direction TB
+            Backend["Backend API (Auto-Scaled 2..N)"]
+            Auth["Auth & RBAC (OAuth2 / JWT)"]
         end
 
-        subgraph PrivateData["4. Private Data Subnet (Restricted)"]
-            Redis["Managed Redis Cache (Product Catalog)"]
-            DBPrimary["PostgreSQL Primary (Orders & Inventory)"]
-            DBReplica["PostgreSQL Multi-AZ Standby / Read Replica"]
+        subgraph PrivateData["4. Private Data Subnet"]
+            direction TB
+            Redis["Managed Redis Cache"]
+            DBPrimary["PostgreSQL Primary"]
+            DBReplica["Multi-AZ Standby / Replica"]
         end
     end
 
-    subgraph Platform["Cloud Platform & External Services"]
-        S3["Object Storage (S3 Product Images)"]
-        Stripe["External Payment Provider (Stripe SaaS)"]
-        Ops["Security & Ops (Secrets Manager / KMS, Monitoring, Logs, Backups)"]
+    subgraph Platform["External & Cloud Ops"]
+        direction TB
+        Stripe["Stripe Payment (SaaS)"]
+        Ops["Secrets / KMS, Logs & Backups"]
     end
 
     Users --> Gateway
     Gateway -->|"Static Assets"| S3
-    Gateway -->|"HTTPS Traffic"| ALB
+    Gateway -->|"HTTPS"| ALB
     ALB --> Frontend
-    Frontend -->|"/api/* Requests"| Backend
+    Frontend -->|"/api/*"| Backend
 
     Backend --> Auth
-    Backend -->|"Payment API"| Stripe
-    Backend -->|"Cache-Aside"| Redis
-    Backend -->|"ACID Writes"| DBPrimary
-    DBPrimary -->|"Replication"| DBReplica
+    Backend -->|"Cache"| Redis
+    Backend -->|"ACID SQL"| DBPrimary
+    DBPrimary -->|"Sync"| DBReplica
 
+    Backend -->|"Payment"| Stripe
     Backend -.->|"Secrets & Logs"| Ops
-    DBPrimary -.->|"Automated Snapshots"| Ops
+    DBPrimary -.->|"Snapshots"| Ops
 ```
 
 ---
@@ -159,9 +163,6 @@ flowchart TB
     BE2 -.->|"docker compose logs"| Logs
 ```
 
-
-See the prototype architecture: 
-https://mermaid.ai/app/projects/d9cf2cd6-2fca-47f9-be6e-cec40d9202fd/diagrams/689b0426-a8ff-43d2-b419-fb5eeb233420/share/invite/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkb2N1bWVudElEIjoiNjg5YjA0MjYtYThmZi00M2QyLWI0MTktZmI1ZWViMjMzNDIwIiwiYWNjZXNzIjoiRWRpdCIsInB1cnBvc2UiOiJzaGFyZS1pbnZpdGUiLCJpYXQiOjE3OTYzNjI3NjcsImV4cCI6MTc5ODk1NDc2N30.P3fMsbiiEsjQluM97NDIdFJa1AdsoQTMf_EuGJPDW3Y?entryPoint=share-modal
 
 ---
 
