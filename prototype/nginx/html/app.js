@@ -50,7 +50,7 @@ function updateAuthUI() {
 
 async function checkHealth() {
   try {
-    const res = await fetch("/api/health");
+    const res = await fetch("/api/health", { cache: "no-store" });
     const data = await res.json();
     updateTelemetry({
       instance: data.served_by,
@@ -63,7 +63,7 @@ async function checkHealth() {
 
 async function loadProducts() {
   try {
-    const res = await fetch("/api/products");
+    const res = await fetch("/api/products", { cache: "no-store" });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || "Failed to load products");
@@ -295,7 +295,6 @@ async function loadOrders() {
 }
 
 document.getElementById("refresh-btn").addEventListener("click", async () => {
-  await checkHealth();
   await loadProducts();
 });
 
